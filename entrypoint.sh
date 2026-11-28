@@ -48,6 +48,26 @@ as_app() {
     "$@"
 }
 
+# Cloud plugin token (SWIRL-221). obs-instance-manager passes a fresh one per
+# container as SWL_PLUGIN_TOKEN. Every child (pulse, OBS, browser sources,
+# Selkies) inherits this script's env, so the variable is moved into a file
+# and unset before anything starts. /dev/shm is tmpfs (never on disk, never in
+# the S3-pushed ~/.config/obs-studio). Root-owned 0711 dir: app can open the
+# file by name but not list or delete it. printf is a builtin, so the token is
+# never on a command line. Only the path reaches OBS, as SWL_PLUGIN_TOKEN_FILE.
+PLUGIN_TOKEN_HOST_FILE=/dev/shm/swl/plugin-token
+PLUGIN_TOKEN_JAIL_FILE=/run/swl/plugin-token
+rm -f "$PLUGIN_TOKEN_HOST_FILE"
+if [ -n "${SWL_PLUGIN_TOKEN:-}" ]; then
+  install -d -m 0711 -o root -g root "$(dirname "$PLUGIN_TOKEN_HOST_FILE")"
+  ( umask 0377; printf '%s' "$SWL_PLUGIN_TOKEN" > "$PLUGIN_TOKEN_HOST_FILE" )
+  chown app:app "$PLUGIN_TOKEN_HOST_FILE"
+  log "plugin token written to tmpfs (not logged)"
+else
+  log "no SWL_PLUGIN_TOKEN set; the StreamWizard plugin cannot sign in"
+fi
+unset SWL_PLUGIN_TOKEN
+
 for dev in /dev/dri/card* /dev/dri/renderD*; do
   [ -e "$dev" ] || continue
   gid="$(stat -c '%g' "$dev")"
@@ -361,6 +381,15 @@ BWRAP_ARGS+=(
   --setenv OBS_BROWSER_EXTRA_FLAGS "--no-sandbox --disable-gpu"
   --setenv VGL_DISPLAY "$GPU_XSERVER_DISPLAY"
 )
+
+# Plugin token: read-only, at a fixed path, plus the rest-api base it is for.
+if [ -f "$PLUGIN_TOKEN_HOST_FILE" ]; then
+  BWRAP_ARGS+=(
+    --ro-bind "$PLUGIN_TOKEN_HOST_FILE" "$PLUGIN_TOKEN_JAIL_FILE"
+    --setenv SWL_PLUGIN_TOKEN_FILE "$PLUGIN_TOKEN_JAIL_FILE"
+  )
+  [ -n "${SWL_API_URL:-}" ] && BWRAP_ARGS+=(--setenv SWL_API_URL "$SWL_API_URL")
+fi
 
 # Settings lockdown was tried here as read-only bwrap binds over
 # user.ini/basic.ini/the websocket config, layered on top of the writable
