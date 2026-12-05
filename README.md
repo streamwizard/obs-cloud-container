@@ -41,6 +41,16 @@ Browser, Color, Image, Image Slide Show, Media, Scene, Text, and whatever the
 S3 plugins add (Source Clone). A scene collection that still has one of the
 removed sources keeps it; OBS logs it as an unknown source type.
 
+## OBS version
+
+The image installs `obs-studio` from `ppa:obsproject/obs-studio`, which
+keeps only its newest build. The build fails when that is not the OBS line
+in the build arg `SUPPORTED_OBS` (now 32.2), the line the StreamWizard Live
+plugin is built and tested for. Raise it only when the plugin has been
+built and tested for the new line, on the same day as the plugin's own
+`SUPPORTED_OBS`: see `apps/obs-plugin/README.md`, "Moving to a new OBS
+version", in streamwizard-live.
+
 ## Image
 
 Published to GHCR on every push to `main` and on version tags:

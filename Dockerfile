@@ -70,6 +70,18 @@ RUN apt-get update \
  && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
 
+# The OBS line the StreamWizard Live plugin supports. The PPA keeps only its
+# newest obs-studio, so an apt pin (obs-studio=<version>) would stop
+# resolving; the build checks the installed version instead and fails on
+# another line. Keep this equal to apps/obs-plugin/SUPPORTED_OBS in
+# streamwizard-live; how to move to a new OBS version is in that repo's
+# apps/obs-plugin/README.md, "Moving to a new OBS version" (SWIRL-249).
+ARG SUPPORTED_OBS=32.2
+RUN obs="$(dpkg-query -W -f='${Version}' obs-studio)" \
+ && case "$obs" in "$SUPPORTED_OBS".*) echo "OBS $obs (supported line $SUPPORTED_OBS)" ;; \
+      *) echo "error: obs-studio $obs is not the supported OBS $SUPPORTED_OBS (build arg SUPPORTED_OBS). Build and test the StreamWizard Live plugin for it first: streamwizard-live apps/obs-plugin/README.md, \"Moving to a new OBS version\"." >&2; exit 1 ;; \
+    esac
+
 # VirtualGL lets each per-instance container render OpenGL through the one
 # real GPU-bound Xorg ("3D X server", see ROLE=gpu-xserver in entrypoint.sh)
 # instead of each container owning the GPU's display/modesetting itself -
